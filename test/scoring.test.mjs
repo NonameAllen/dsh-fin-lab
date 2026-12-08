@@ -73,6 +73,18 @@ test('无形态时 setup 为 none 且分数不高', () => {
   assert.equal(classifySetup(s).setup, 'none')
 })
 
+test('核心条件不成立时不能被判成反弹（5 日只跌 1.7% 的缩量票）', () => {
+  const rows = makeKlines({ n: 80, drift: 0.001 })
+  const last = rows[rows.length - 1].close
+  // 缩量、RSI 偏低、区间下沿，但没有跌到 8%
+  for (let i = 1; i <= 5; i += 1) {
+    const p = last * (1 - 0.0034 * i)
+    rows.push({ date: `2026-08-0${i}`, open: p, close: p, high: p * 0.999, low: p * 0.997, volume: 3e5 })
+  }
+  const cls = classifySetup(structure(rows))
+  assert.notEqual(cls.setup, 'reversal')
+})
+
 test('消息面：利好标题为正，利空为负', () => {
   const good = newsPolarity([
     { title: '公司公告：中标 3.2 亿元订单', date: new Date().toISOString().slice(0, 10) },
