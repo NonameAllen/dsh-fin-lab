@@ -1,0 +1,3 @@
+- insert:
+    - id: fin-lab
+      name: '@local/fin-lab'

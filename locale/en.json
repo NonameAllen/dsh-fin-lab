@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Finance lab",
+    "description": "Quotes for A-shares, ETFs, mutual funds and Hong Kong stocks, factor-based screening, moving-average backtests and a paper portfolio. A sidebar panel plus agent tools; real trading is off by default.",
+    "detail": "docs/DETAIL.md"
+  }
+}
