@@ -3,9 +3,13 @@
  * 渲染在 client.js，数据经由 /fin-lab/api 提供。
  */
 import { createApiHandler } from './lib/api.js'
+import { writeRuntimeProbe } from './lib/store.js'
 import { registerTools } from './lib/tools.js'
 
 export function apply(ctx) {
+  // 记录实际使用的数据目录，便于排查「面板与脚本数据不一致」的问题
+  writeRuntimeProbe()
+
   const tools = ctx.get('tools')
   if (tools) {
     ctx.effect(() => {
