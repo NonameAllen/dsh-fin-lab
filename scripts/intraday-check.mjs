@@ -1,0 +1,150 @@
+/**
+ * 盘中/盘后触发器：检查持仓是否触发止损、异动、负面公告，并按需扫描新信号。
+ *
+ * 设计意图：**代码负责发现，模型负责判断**。这个脚本不自己下单，只输出结构化的
+ * TRIGGER/SCAN 行；定时任务把输出交给模型，由模型决定要不要动仓。
+ *
+ * 用法：
+ *   node scripts/intraday-check.mjs           # 只检查持仓
+ *   node scripts/intraday-check.mjs --scan    # 额外扫描可执行信号
+ */
+import * as portfolio from '../lib/portfolio.js'
+import { analyze } from '../lib/quant.js'
+import { scanWeekly } from '../lib/scan.js'
+
+const args = process.argv.slice(2)
+const wantScan = args.includes('--scan')
+const STOP_HARD = -0.06
+const STOP_WARN = -0.04
+
+const out = { at: new Date().toISOString(), triggers: [], positions: [], scan: null }
+const snap = await portfolio.snapshot()
+
+for (const pos of snap.positions) {
+  const item = {
+    code: pos.code,
+    name: pos.name,
+    pnlPct: pos.pnlPct,
+    price: pos.price,
+    shares: pos.shares,
+  }
+  try {
+    const detail = await analyze(pos.code)
+    const sig = detail.signal
+    item.setup = sig.setup
+    item.score = sig.score
+    item.tags = sig.tags
+    item.dayPct = detail.quote.pct
+
+    if (pos.pnlPct !== null && pos.pnlPct <= STOP_HARD) {
+      out.triggers.push({
+        level: 'STOP',
+        code: pos.code,
+        name: pos.name,
+        reason: `浮亏 ${(pos.pnlPct * 100).toFixed(2)}%，触发 -8% 硬止损`,
+      })
+    } else if (pos.pnlPct !== null && pos.pnlPct <= STOP_WARN) {
+      out.triggers.push({
+        level: 'WARN',
+        code: pos.code,
+        name: pos.name,
+        reason: `浮亏 ${(pos.pnlPct * 100).toFixed(2)}%，接近止损位`,
+      })
+    }
+
+    if (detail.quote.pct !== null && detail.quote.pct <= -6) {
+      out.triggers.push({
+        level: 'DROP',
+        code: pos.code,
+        name: pos.name,
+        reason: `当日下跌 ${detail.quote.pct}%，需要复核是否止损`,
+      })
+    }
+
+    if (sig.flags.length) {
+      out.triggers.push({
+        level: 'RISK',
+        code: pos.code,
+        name: pos.name,
+        reason: sig.flags.join('；'),
+      })
+    }
+
+    if (sig.setup === 'none' && sig.score < 50) {
+      out.triggers.push({
+        level: 'WEAK',
+        code: pos.code,
+        name: pos.name,
+        reason: `质量分 ${sig.score}，形态未成立，趋势走弱`,
+      })
+    }
+
+    const negative = (sig.news?.hits ?? []).filter((h) => h.polarity < 0 && h.relevant)
+    // ETF/基金是一篮子资产，单条个股新闻不构成它的风险
+    const isBasket = detail.quote.kind === 'etf' || detail.quote.kind === 'fund'
+    if (negative.length && !isBasket) {
+      out.triggers.push({
+        level: 'NEWS',
+        code: pos.code,
+        name: pos.name,
+        reason: `负面资讯：${negative[0].title.slice(0, 50)}`,
+      })
+    }
+  } catch (error) {
+    item.error = error.message
+    out.triggers.push({ level: 'ERR', code: pos.code, name: pos.name, reason: `分析失败：${error.message}` })
+  }
+  out.positions.push(item)
+}
+
+if (wantScan) {
+  try {
+    const scan = await scanWeekly({ pool: 10 })
+    out.scan = {
+      regime: { mood: scan.regime.mood, aboveMa20: scan.regime.indexAboveMa20 },
+      actionable: scan.actionable.map(({ row, detail }) => ({
+        code: row.code,
+        name: row.name,
+        setup: detail.signal.setup,
+        score: detail.signal.score,
+        timing: detail.signal.timing,
+        tags: detail.signal.tags,
+        winRate: detail.signal.expected?.winRate ?? null,
+      })),
+      top: scan.byScore.slice(0, 5).map(({ row, detail }) => ({
+        code: row.code,
+        name: row.name,
+        score: detail.signal.score,
+        setup: detail.signal.setup,
+      })),
+    }
+  } catch (error) {
+    out.scan = { error: error.message }
+  }
+}
+
+// 人类可读摘要
+const pct = (v) => (v === null || v === undefined ? '-' : `${(v * 100).toFixed(2)}%`)
+console.log(`PORTFOLIO 总资产=${snap.totalAsset} 现金=${snap.cash} 市值=${snap.marketValue} 仓位=${((snap.marketValue / snap.totalAsset) * 100).toFixed(1)}%`)
+for (const p of out.positions) {
+  console.log(
+    `HOLD ${p.code} ${p.name} 股数=${p.shares} 现价=${p.price ?? '-'} 浮盈亏=${pct(p.pnlPct)} 形态=${p.setup ?? '-'} 质量=${p.score ?? '-'}`,
+  )
+}
+if (out.triggers.length === 0) {
+  console.log('NO_TRIGGER 持仓未触发任何止损或异动条件')
+} else {
+  for (const t of out.triggers) console.log(`TRIGGER ${t.level} ${t.code} ${t.name} :: ${t.reason}`)
+}
+if (out.scan) {
+  if (out.scan.error) console.log(`SCAN_ERROR ${out.scan.error}`)
+  else {
+    console.log(`SCAN 可执行=${out.scan.actionable.length} 大盘=${out.scan.regime.mood} 指数在20日线上方=${out.scan.regime.aboveMa20}`)
+    for (const s of out.scan.actionable) {
+      console.log(
+        `SIGNAL ${s.code} ${s.name} 形态=${s.setup} 质量=${s.score} 择时=${s.timing} 胜率=${s.winRate === null ? '-' : (s.winRate * 100).toFixed(0) + '%'} 标签=${(s.tags || []).join('/')}`,
+      )
+    }
+  }
+}
+console.log(`JSON ${JSON.stringify(out)}`)

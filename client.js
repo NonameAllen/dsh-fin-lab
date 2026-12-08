@@ -182,6 +182,7 @@ window.__ModuleLoader__.load({
       const q = data?.quote
       const s = data?.snapshot || {}
       const score = data?.score || {}
+      const sig = data?.signal || {}
 
       return h(
         React.Fragment,
@@ -264,8 +265,19 @@ window.__ModuleLoader__.load({
                     ? h(
                         'div',
                         { style: { marginTop: 16 } },
-                        h('div', { className: 'fl-sub' }, '技术面评分（绝对加权）'),
-                        h('div', { className: 'fl-score' }, h('b', null, score.total), h('span', { className: 'fl-sub' }, '/ 100')),
+                        h(
+                          'div',
+                          { className: 'fl-sub' },
+                          `1 周信号 · ${
+                            sig.setup === 'breakout' ? '突破跟随' : sig.setup === 'reversal' ? '超跌反弹' : '未触发形态'
+                          }${sig.tags && sig.tags.length ? ` · ${sig.tags.join('/')}` : ''}`,
+                        ),
+                        h(
+                          'div',
+                          { className: 'fl-score' },
+                          h('b', null, score.total),
+                          h('span', { className: 'fl-sub' }, `/ 100 质量 · 择时 ${sig.timing ?? '-'}${sig.actionable ? ' · 可执行' : ''}`),
+                        ),
                         ...Object.entries(score.parts || {}).map(([k, v]) =>
                           h(
                             'div',
@@ -275,6 +287,30 @@ window.__ModuleLoader__.load({
                           ),
                         ),
                         h('ul', { className: 'fl-ul' }, ...(score.reasons || []).map((r, i) => h('li', { key: i }, r))),
+                        sig.expected && !sig.expected.insufficient
+                          ? h(
+                              'div',
+                              { className: 'fl-note', style: { marginTop: 8 } },
+                              `历史同类信号 ${sig.expected.samples} 次：5 日胜率 ${(sig.expected.winRate * 100).toFixed(0)}%，中位数 ${(sig.expected.median * 100).toFixed(2)}%，最差 ${(sig.expected.worst * 100).toFixed(2)}%`,
+                            )
+                          : null,
+                        sig.flags && sig.flags.length
+                          ? h('div', { className: 'fl-note', style: { color: 'var(--dsw-alias-state-warn-primary)' } }, `风险：${sig.flags.join('；')}`)
+                          : null,
+                        data.news && data.news.length
+                          ? h(
+                              'div',
+                              { style: { marginTop: 12 } },
+                              h('div', { className: 'fl-sub', style: { marginBottom: 4 } }, '最近资讯'),
+                              h(
+                                'ul',
+                                { className: 'fl-ul' },
+                                ...data.news.slice(0, 5).map((n, i) =>
+                                  h('li', { key: i }, `[${n.date || '-'}] ${n.kind === 'announcement' ? '【公告】' : ''}${n.title}`),
+                                ),
+                              ),
+                            )
+                          : null,
                       )
                     : h(
                         'div',
