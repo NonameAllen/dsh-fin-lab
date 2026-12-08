@@ -63,6 +63,21 @@ git clone https://github.com/NonameAllen/dsh-fin-lab.git
 | `fin_watchlist` | 自选池增删查 |
 | `fin_backtest` | 双均线回测 |
 
+## Agent 技能：fin-lab-operator
+
+`skills/fin-lab-operator/SKILL.md` 是给模型的操作手册，规定每次收盘要做五件事：取数 → 报盈亏 → 定下一步 → 写今天学到的东西 → 提一条新规则。
+
+**规则门槛**：新规则只能先写进 `docs/RULES-PROPOSALS.md` 并标 `pending`，在回复里请你确认；你明确同意后才写进 `docs/ACCOUNT.md` 生效。模型不能自己批准，也不能"先按新规则试一下"。
+
+安装到 DSH（技能目录按 profile 隔离，默认在 `<DSH_HOME>/skills/`）：
+
+```powershell
+# 开发时用联接，改仓库里的文件即时生效
+New-Item -ItemType Junction -Path "$env:DSH_HOME\skills\fin-lab-operator" -Target "D:\金融小工具\skills\fin-lab-operator"
+```
+
+新机器上也可以直接复制目录。装完在会话里能看到 `fin-lab-operator` 这个技能，定时任务和手动复盘都会引用它。
+
 ## 数据源与降级
 
 东方财富 → 腾讯 → 新浪 三级降级；单源连续失败 2 次熔断 60 秒。行情缓存 5 秒、K 线 60 秒、列表 20 秒，并做并发去重。
@@ -89,9 +104,10 @@ lib/
   store.js          本地 JSON 存储
   api.js            面板 HTTP 接口
   tools.js          Agent 工具定义
-docs/               DETAIL（插件详情页）与 DESIGN（设计取舍）
-scripts/            本地验证脚本
-test/               指标单元测试
+docs/               DETAIL（插件详情页）、DESIGN（设计取舍）、ACCOUNT（账户规则）、RULES-PROPOSALS（规则提案）
+scripts/            本地验证脚本与盘中触发器
+skills/             Agent 技能 fin-lab-operator（收盘复盘与规则提案）
+test/               单元测试
 ```
 
 ## 开发与验证
