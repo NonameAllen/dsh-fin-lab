@@ -9,16 +9,28 @@
  *   node scripts/intraday-check.mjs --scan    # 额外扫描可执行信号
  */
 import * as portfolio from '../lib/portfolio.js'
-import { analyze } from '../lib/quant.js'
+import { analyze, marketRegime } from '../lib/quant.js'
 import { scanWeekly } from '../lib/scan.js'
 
 const args = process.argv.slice(2)
 const wantScan = args.includes('--scan')
 const STOP_HARD = -0.06
 const STOP_WARN = -0.04
+// R-005（2026-12-10 生效）：+6% 减半、+10% 再减半；5 个交易日涨幅 <2% 且大盘偏弱则时间止损
+const TAKE_PROFIT_1 = 0.06
+const TAKE_PROFIT_2 = 0.1
+const TIME_STOP_DAYS = 5
+const TIME_STOP_FLOOR = 0.02
 
 const out = { at: new Date().toISOString(), triggers: [], positions: [], scan: null }
 const snap = await portfolio.snapshot()
+
+let regime = null
+try {
+  regime = await marketRegime()
+} catch {
+  regime = null
+}
 
 for (const pos of snap.positions) {
   const item = {
@@ -41,7 +53,7 @@ for (const pos of snap.positions) {
         level: 'STOP',
         code: pos.code,
         name: pos.name,
-        reason: `浮亏 ${(pos.pnlPct * 100).toFixed(2)}%，触发 -8% 硬止损`,
+        reason: `浮亏 ${(pos.pnlPct * 100).toFixed(2)}%，触发 -6% 硬止损`,
       })
     } else if (pos.pnlPct !== null && pos.pnlPct <= STOP_WARN) {
       out.triggers.push({
@@ -50,6 +62,36 @@ for (const pos of snap.positions) {
         name: pos.name,
         reason: `浮亏 ${(pos.pnlPct * 100).toFixed(2)}%，接近止损位`,
       })
+    }
+
+    // 止盈（R-005）：先判断更高的那一档，避免同时刷两档
+    if (pos.pnlPct !== null && pos.pnlPct >= TAKE_PROFIT_2) {
+      out.triggers.push({
+        level: 'TP2',
+        code: pos.code,
+        name: pos.name,
+        reason: `浮盈 ${(pos.pnlPct * 100).toFixed(2)}%，触发 +10% 再减半`,
+      })
+    } else if (pos.pnlPct !== null && pos.pnlPct >= TAKE_PROFIT_1) {
+      out.triggers.push({
+        level: 'TP1',
+        code: pos.code,
+        name: pos.name,
+        reason: `浮盈 ${(pos.pnlPct * 100).toFixed(2)}%，触发 +6% 减半`,
+      })
+    }
+
+    // 时间止损（R-005）：占着仓位不涨，比亏钱更贵
+    if (pos.openedAt && pos.pnlPct !== null) {
+      const held = Math.round(((Date.now() - new Date(pos.openedAt).getTime()) / 86400000) * (5 / 7))
+      if (held >= TIME_STOP_DAYS && pos.pnlPct < TIME_STOP_FLOOR && regime?.mood === '偏弱') {
+        out.triggers.push({
+          level: 'TIME',
+          code: pos.code,
+          name: pos.name,
+          reason: `持有约 ${held} 个交易日，涨幅 ${(pos.pnlPct * 100).toFixed(2)}%，大盘偏弱，触发时间止损`,
+        })
+      }
     }
 
     if (detail.quote.pct !== null && detail.quote.pct <= -6) {
