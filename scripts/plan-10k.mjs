@@ -1,9 +1,10 @@
 // 1 万本金下的候选评估：一手成本、技术评分、是否买得起。
+// !! 注意：第 15 行会调用 reset() 清空模拟盘，这是建仓期的一次性脚本，账户已有持仓时不要运行。
 import { analyze } from '../lib/quant.js'
 import { reset, snapshot } from '../lib/portfolio.js'
 
 const BUDGET = 10000
-const MAX_POSITION = 0.28 // 单只不超过 28%
+const MAX_POSITION = 0.35 // 单只不超过 35%（R-007，2026-12-14 起）
 const MIN_POSITION = 0.08 // 低于 8% 的仓位费用摊薄不划算
 
 const ETF = ['510300', '510500', '588000', '159915', '512100', '512880']
