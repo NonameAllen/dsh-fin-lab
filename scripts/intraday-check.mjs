@@ -22,6 +22,22 @@ const TAKE_PROFIT_2 = 0.1
 const TIME_STOP_DAYS = 5
 const TIME_STOP_FLOOR = 0.02
 
+/** 精确计算「买入后过了几个交易日」：按本地日期数工作日，避免 calendar×5/7 的近似误差 */
+function tradingDaysSince(iso) {
+  const start = new Date(iso)
+  if (Number.isNaN(start.getTime())) return 0
+  const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate())
+  const today = new Date()
+  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  let count = 0
+  while (cursor < end) {
+    cursor.setDate(cursor.getDate() + 1)
+    const weekday = cursor.getDay()
+    if (weekday !== 0 && weekday !== 6) count += 1
+  }
+  return count
+}
+
 const out = { at: new Date().toISOString(), triggers: [], positions: [], scan: null }
 const snap = await portfolio.snapshot()
 
@@ -83,13 +99,13 @@ for (const pos of snap.positions) {
 
     // 时间止损（R-005）：占着仓位不涨，比亏钱更贵
     if (pos.openedAt && pos.pnlPct !== null) {
-      const held = Math.round(((Date.now() - new Date(pos.openedAt).getTime()) / 86400000) * (5 / 7))
+      const held = tradingDaysSince(pos.openedAt)
       if (held >= TIME_STOP_DAYS && pos.pnlPct < TIME_STOP_FLOOR && regime?.mood === '偏弱') {
         out.triggers.push({
           level: 'TIME',
           code: pos.code,
           name: pos.name,
-          reason: `持有约 ${held} 个交易日，涨幅 ${(pos.pnlPct * 100).toFixed(2)}%，大盘偏弱，触发时间止损`,
+          reason: `持有 ${held} 个交易日，涨幅 ${(pos.pnlPct * 100).toFixed(2)}%，大盘偏弱，触发时间止损`,
         })
       }
     }
