@@ -98,14 +98,18 @@ for (const pos of snap.positions) {
     }
 
     // 时间止损（R-005）：占着仓位不涨，比亏钱更贵
+    // 口径与 ACCOUNT.md 的 R-007/R-008 一致：大盘偏弱 = 指数收在 20 日线下方，
+    // 而不是"跌的指数数量多"。用宽度指标会在指数仍在线上时误判偏弱
+    // （2026-12-15 实测：6 个指数 4 跌 → mood 偏弱，但上证 3627 仍在 MA20 3600 上方，
+    //  三条持仓被同时误触 TIME，照做会把整个账户清成现金）。
     if (pos.openedAt && pos.pnlPct !== null) {
       const held = tradingDaysSince(pos.openedAt)
-      if (held >= TIME_STOP_DAYS && pos.pnlPct < TIME_STOP_FLOOR && regime?.mood === '偏弱') {
+      if (held >= TIME_STOP_DAYS && pos.pnlPct < TIME_STOP_FLOOR && regime?.indexAboveMa20 === false) {
         out.triggers.push({
           level: 'TIME',
           code: pos.code,
           name: pos.name,
-          reason: `持有 ${held} 个交易日，涨幅 ${(pos.pnlPct * 100).toFixed(2)}%，大盘偏弱，触发时间止损`,
+          reason: `持有 ${held} 个交易日，涨幅 ${(pos.pnlPct * 100).toFixed(2)}%，指数已跌破 20 日线，触发时间止损`,
         })
       }
     }
