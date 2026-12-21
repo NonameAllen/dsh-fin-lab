@@ -38,7 +38,7 @@ function tradingDaysSince(iso) {
   return count
 }
 
-const out = { at: new Date().toISOString(), triggers: [], positions: [], scan: null }
+const out = { at: new Date().toISOString(), triggers: [], positions: [], degraded: [], scan: null }
 const snap = await portfolio.snapshot()
 
 let regime = null
@@ -80,20 +80,22 @@ for (const pos of snap.positions) {
       })
     }
 
-    // 止盈（R-005）：先判断更高的那一档，避免同时刷两档
-    if (pos.pnlPct !== null && pos.pnlPct >= TAKE_PROFIT_2) {
+    // 止盈（R-005 + R-009，2026-12-22 生效）：以**首仓成本**为基准，加仓不抬高触发线
+    const tpBase = pos.firstCost ?? pos.avgCost
+    const tpPct = tpBase && pos.price !== null && pos.price !== undefined ? pos.price / tpBase - 1 : pos.pnlPct
+    if (tpPct !== null && tpPct >= TAKE_PROFIT_2) {
       out.triggers.push({
         level: 'TP2',
         code: pos.code,
         name: pos.name,
-        reason: `浮盈 ${(pos.pnlPct * 100).toFixed(2)}%，触发 +10% 再减半`,
+        reason: `相对首仓成本 ${(tpPct * 100).toFixed(2)}%，触发 +10% 再减半`,
       })
-    } else if (pos.pnlPct !== null && pos.pnlPct >= TAKE_PROFIT_1) {
+    } else if (tpPct !== null && tpPct >= TAKE_PROFIT_1) {
       out.triggers.push({
         level: 'TP1',
         code: pos.code,
         name: pos.name,
-        reason: `浮盈 ${(pos.pnlPct * 100).toFixed(2)}%，触发 +6% 减半`,
+        reason: `相对首仓成本 ${(tpPct * 100).toFixed(2)}%，触发 +6% 减半`,
       })
     }
 
@@ -154,7 +156,21 @@ for (const pos of snap.positions) {
     }
   } catch (error) {
     item.error = error.message
+    out.degraded.push(pos.code)
     out.triggers.push({ level: 'ERR', code: pos.code, name: pos.name, reason: `分析失败：${error.message}` })
+    // R-013：K 线不可用时只允许基于实时报价的价格型判定（STOP / WARN / TP）
+    if (pos.pnlPct !== null && pos.pnlPct <= STOP_HARD) {
+      out.triggers.push({ level: 'STOP', code: pos.code, name: pos.name, reason: `浮亏 ${(pos.pnlPct * 100).toFixed(2)}%，触发 -6% 硬止损（价格型）` })
+    } else if (pos.pnlPct !== null && pos.pnlPct <= STOP_WARN) {
+      out.triggers.push({ level: 'WARN', code: pos.code, name: pos.name, reason: `浮亏 ${(pos.pnlPct * 100).toFixed(2)}%，接近止损位（价格型）` })
+    }
+    const tpBase = pos.firstCost ?? pos.avgCost
+    const tpPct = tpBase && pos.price !== null && pos.price !== undefined ? pos.price / tpBase - 1 : pos.pnlPct
+    if (tpPct !== null && tpPct >= TAKE_PROFIT_2) {
+      out.triggers.push({ level: 'TP2', code: pos.code, name: pos.name, reason: `相对首仓成本 ${(tpPct * 100).toFixed(2)}%，触发 +10% 再减半（价格型）` })
+    } else if (tpPct !== null && tpPct >= TAKE_PROFIT_1) {
+      out.triggers.push({ level: 'TP1', code: pos.code, name: pos.name, reason: `相对首仓成本 ${(tpPct * 100).toFixed(2)}%，触发 +6% 减半（价格型）` })
+    }
   }
   out.positions.push(item)
 }
@@ -208,5 +224,11 @@ if (out.scan) {
       )
     }
   }
+}
+if (out.degraded.length) {
+  console.log(
+    `DEGRADED 以下持仓 K 线不可用=${out.degraded.join(',')} :: 仅允许价格型判定（STOP/TP）；TIME/WEAK/DROP 不可用，不得据缺失数据下单`,
+  )
+  process.exitCode = 2
 }
 console.log(`JSON ${JSON.stringify(out)}`)
