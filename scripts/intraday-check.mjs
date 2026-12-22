@@ -230,6 +230,13 @@ if (wantScan) {
         score: detail.signal.score,
         setup: detail.signal.setup,
       })),
+      // v2-lite 排序（R-016 修订版）：只看 breakout，按 distHigh20 + rsi14 - atrPct 截面 z 排序
+      lite: (scan.lite ?? []).slice(0, 5).map((x) => ({
+        code: x.code,
+        name: x.name,
+        composite: x.composite,
+        factors: x.factors,
+      })),
     }
   } catch (error) {
     out.scan = { error: error.message }
@@ -256,6 +263,13 @@ if (out.scan) {
     for (const s of out.scan.actionable) {
       console.log(
         `SIGNAL ${s.code} ${s.name} 形态=${s.setup} 质量=${s.score} 择时=${s.timing} 胜率=${s.winRate === null ? '-' : (s.winRate * 100).toFixed(0) + '%'} 标签=${(s.tags || []).join('/')}`,
+      )
+    }
+    for (const s of out.scan.lite ?? []) {
+      const f = s.factors || {}
+      const p = (v) => (v === null || v === undefined ? '-' : `${(v * 100).toFixed(2)}%`)
+      console.log(
+        `LITE ${s.code} ${s.name} 综合=${s.composite} 距20日高=${p(f.distHigh20)} rsi14=${f.rsi14 === null || f.rsi14 === undefined ? '-' : f.rsi14.toFixed(1)} atr=${p(f.atrPct)}`,
       )
     }
   }
