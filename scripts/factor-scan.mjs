@@ -199,11 +199,11 @@ async function main() {
 
   // —— 组合候选：按日截面标准化后合成 ——
   const composites = {
-    '参考 volRatio': ['volRatio'],
-    '稳定6: 位置+RSI+区间+10日+5日+低波': ['distHigh20', 'rsi14', 'pos20', 'closeToMa10', 'ret5', '-atrPct'],
-    '简洁4: 位置+RSI+10日+低波': ['distHigh20', 'rsi14', 'closeToMa10', '-atrPct'],
     '简洁3: 位置+RSI+低波': ['distHigh20', 'rsi14', '-atrPct'],
-    '量能+位置+趋势-低波': ['volRatio', 'distHigh20', 'ma20Slope', 'rsi14', '-atrPct'],
+    '简洁3+5日动量': ['distHigh20', 'rsi14', '-atrPct', 'ret5'],
+    '简洁3+5日动量+量能': ['distHigh20', 'rsi14', '-atrPct', 'ret5', 'volRatio'],
+    '仅动量 ret5+ret1': ['ret5', 'ret1'],
+    '稳定6: 位置+RSI+区间+10日+5日+低波': ['distHigh20', 'rsi14', 'pos20', 'closeToMa10', 'ret5', '-atrPct'],
     'old-style 追高': ['ret5', 'distMa20', 'pos20', 'volRatio', '-atrPct'],
   }
   const zByDate = new Map()
@@ -255,7 +255,7 @@ async function main() {
   }
 
   // 组合 quintile 收益（用 -量能+位置+趋势 合成）
-  const bestName = '简洁3: 位置+RSI+低波'
+  const bestName = '简洁3+5日动量'
   const scored = []
   for (const d of dates) {
     const { rows, zs } = zByDate.get(d)

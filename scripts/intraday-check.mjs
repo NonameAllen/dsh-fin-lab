@@ -246,7 +246,7 @@ for (const pos of snap.positions) {
 
 if (wantScan) {
   try {
-    const scan = await scanWeekly({ pool: 10 })
+    const scan = await scanWeekly({ pool: 30 })
     out.scan = {
       regime: { mood: scan.regime.mood, aboveMa20: scan.regime.indexAboveMa20 },
       actionable: scan.actionable.map(({ row, detail }) => ({
