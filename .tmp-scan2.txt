@@ -1,0 +1,8 @@
+﻿PORTFOLIO 总资产=9796 现金=2053.4 市值=7742.6 仓位=79.0%
+HOLD 601668.SH 中国建筑 股数=700 现价=4.67 浮盈亏=-2.74% 形态=none 质量=54
+HOLD 510500.SH 中证500ETF南方 股数=300 现价=6.59 浮盈亏=0.60% 形态=none 质量=66
+HOLD 588000.SH 科创50ETF华夏 股数=1200 现价=1.404 浮盈亏=-3.32% 形态=none 质量=51
+HOLD 510300.SH 沪深300ETF华泰柏瑞 股数=200 现价=4.059 浮盈亏=-0.89% 形态=none 质量=47
+TRIGGER WEAK 510300.SH 沪深300ETF华泰柏瑞 :: 质量分 47，形态未成立，趋势走弱
+SCAN 可执行=0 大盘=震荡 指数在20日线上方=true 大盘转弱=false
+JSON {"at":"2026-12-22T01:36:26.389Z","triggers":[{"level":"WEAK","code":"510300.SH","name":"沪深300ETF华泰柏瑞","reason":"质量分 47，形态未成立，趋势走弱"}],"positions":[{"code":"601668.SH","name":"中国建筑","pnlPct":-0.0274,"price":4.67,"shares":700,"setup":"none","score":54,"tags":["均线多头","低 ATR","缩量整理"],"dayPct":0.21},{"code":"510500.SH","name":"中证500ETF南方","pnlPct":0.006,"price":6.59,"shares":300,"setup":"none","score":66,"tags":["均线多头","低 ATR","贴近年线","缩量整理"],"dayPct":-0.27},{"code":"588000.SH","name":"科创50ETF华夏","pnlPct":-0.0332,"price":1.404,"shares":1200,"setup":"none","score":51,"tags":["贴近年线","缩量整理"],"dayPct":-0.21},{"code":"510300.SH","name":"沪深300ETF华泰柏瑞","pnlPct":-0.0089,"price":4.059,"shares":200,"setup":"none","score":47,"tags":["低 ATR"],"dayPct":-0.12}],"degraded":[],"scan":{"regime":{"mood":"震荡","aboveMa20":true},"actionable":[],"top":[{"code":"002045","name":"国光电器","score":57,"setup":"none"},{"code":"601668","name":"中国建筑","score":53,"setup":"none"},{"code":"002642","name":"荣联科技","score":52,"setup":"none"},{"code":"301287","name":"康力源","score":50,"setup":"none"},{"code":"601336","name":"新华保险","score":47,"setup":"none"}]}}

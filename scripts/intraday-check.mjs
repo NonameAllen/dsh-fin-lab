@@ -10,6 +10,7 @@
  */
 import * as portfolio from '../lib/portfolio.js'
 import { analyze, marketRegime } from '../lib/quant.js'
+import * as market from '../lib/market.js'
 import { scanWeekly } from '../lib/scan.js'
 
 const args = process.argv.slice(2)
@@ -41,12 +42,46 @@ function tradingDaysSince(iso) {
 const out = { at: new Date().toISOString(), triggers: [], positions: [], degraded: [], scan: null }
 const snap = await portfolio.snapshot()
 
+/** 取已完成收盘日（剔掉今天盘中尚未收盘的那根 K 线） */
+function completedCloses(klines) {
+  const rows = (klines ?? []).filter((k) => Number.isFinite(k.close))
+  const t = new Date()
+  const ymd = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
+  return rows.filter((k) => k.date !== ymd).map((k) => k.close)
+}
+
+/** 连续 2 个交易日收于 20 日线下方 */
+function belowMa20TwoDays(closes) {
+  const n = closes.length
+  if (n < 21) return false
+  const ma = (i) => closes.slice(i - 19, i + 1).reduce((a, b) => a + b, 0) / 20
+  return closes[n - 2] < ma(n - 2) && closes[n - 1] < ma(n - 1)
+}
+
+/**
+ * R-008 锁定口径：上证指数 与 沪深300（510300 代理）**都**连续 2 个交易日收于 20 日线下方
+ * → 大盘转弱。注意用**收盘价**，不是盘中价，也不是单指数——12-15 与 12-22 两次实测：
+ * 单指数/盘中口径会在 0.01% 的噪声上把整个账户误清仓。
+ */
+async function marketIsWeak() {
+  try {
+    const [a, b] = await Promise.all([
+      market.klines('SH000001', { klt: 101, fqt: 1, lmt: 40 }),
+      market.klines('510300', { klt: 101, fqt: 1, lmt: 40 }),
+    ])
+    return belowMa20TwoDays(completedCloses(a)) && belowMa20TwoDays(completedCloses(b))
+  } catch {
+    return null
+  }
+}
+
 let regime = null
 try {
   regime = await marketRegime()
 } catch {
   regime = null
 }
+const marketWeak = await marketIsWeak()
 
 for (const pos of snap.positions) {
   const item = {
@@ -106,12 +141,12 @@ for (const pos of snap.positions) {
     //  三条持仓被同时误触 TIME，照做会把整个账户清成现金）。
     if (pos.openedAt && pos.pnlPct !== null) {
       const held = tradingDaysSince(pos.openedAt)
-      if (held >= TIME_STOP_DAYS && pos.pnlPct < TIME_STOP_FLOOR && regime?.indexAboveMa20 === false) {
+      if (held >= TIME_STOP_DAYS && pos.pnlPct < TIME_STOP_FLOOR && marketWeak === true) {
         out.triggers.push({
           level: 'TIME',
           code: pos.code,
           name: pos.name,
-          reason: `持有 ${held} 个交易日，涨幅 ${(pos.pnlPct * 100).toFixed(2)}%，指数已跌破 20 日线，触发时间止损`,
+          reason: `持有 ${held} 个交易日，涨幅 ${(pos.pnlPct * 100).toFixed(2)}%，大盘连续 2 日收于 20 日线下方，触发时间止损`,
         })
       }
     }
@@ -217,7 +252,7 @@ if (out.triggers.length === 0) {
 if (out.scan) {
   if (out.scan.error) console.log(`SCAN_ERROR ${out.scan.error}`)
   else {
-    console.log(`SCAN 可执行=${out.scan.actionable.length} 大盘=${out.scan.regime.mood} 指数在20日线上方=${out.scan.regime.aboveMa20}`)
+    console.log(`SCAN 可执行=${out.scan.actionable.length} 大盘=${out.scan.regime.mood} 指数在20日线上方=${out.scan.regime.aboveMa20} 大盘转弱=${marketWeak}`)
     for (const s of out.scan.actionable) {
       console.log(
         `SIGNAL ${s.code} ${s.name} 形态=${s.setup} 质量=${s.score} 择时=${s.timing} 胜率=${s.winRate === null ? '-' : (s.winRate * 100).toFixed(0) + '%'} 标签=${(s.tags || []).join('/')}`,

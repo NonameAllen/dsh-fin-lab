@@ -199,10 +199,10 @@ async function main() {
 
   // —— 组合候选：按日截面标准化后合成 ——
   const composites = {
-    '单因子 volRatio': ['volRatio'],
-    '量能+趋势': ['volRatio', 'ma20Slope'],
-    '量能+趋势+RSI': ['volRatio', 'ma20Slope', 'rsi14'],
-    '量能+低波': ['volRatio', '-atrPct'],
+    '参考 volRatio': ['volRatio'],
+    '稳定6: 位置+RSI+区间+10日+5日+低波': ['distHigh20', 'rsi14', 'pos20', 'closeToMa10', 'ret5', '-atrPct'],
+    '简洁4: 位置+RSI+10日+低波': ['distHigh20', 'rsi14', 'closeToMa10', '-atrPct'],
+    '简洁3: 位置+RSI+低波': ['distHigh20', 'rsi14', '-atrPct'],
     '量能+位置+趋势-低波': ['volRatio', 'distHigh20', 'ma20Slope', 'rsi14', '-atrPct'],
     'old-style 追高': ['ret5', 'distMa20', 'pos20', 'volRatio', '-atrPct'],
   }
@@ -255,7 +255,7 @@ async function main() {
   }
 
   // 组合 quintile 收益（用 -量能+位置+趋势 合成）
-  const bestName = '量能+位置+趋势-低波'
+  const bestName = '简洁3: 位置+RSI+低波'
   const scored = []
   for (const d of dates) {
     const { rows, zs } = zByDate.get(d)

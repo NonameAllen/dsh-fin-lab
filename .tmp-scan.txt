@@ -1,0 +1,14 @@
+﻿PORTFOLIO 总资产=9791 现金=2053.4 市值=7737.6 仓位=79.0%
+HOLD 601668.SH 中国建筑 股数=700 现价=4.67 浮盈亏=-2.74% 形态=none 质量=48
+HOLD 510500.SH 中证500ETF南方 股数=300 现价=6.588 浮盈亏=0.57% 形态=none 质量=56
+HOLD 588000.SH 科创50ETF华夏 股数=1200 现价=1.401 浮盈亏=-3.53% 形态=none 质量=45
+HOLD 510300.SH 沪深300ETF华泰柏瑞 股数=200 现价=4.055 浮盈亏=-0.98% 形态=none 质量=39
+TRIGGER TIME 601668.SH 中国建筑 :: 持有 10 个交易日，涨幅 -2.74%，指数已跌破 20 日线，触发时间止损
+TRIGGER WEAK 601668.SH 中国建筑 :: 质量分 48，形态未成立，趋势走弱
+TRIGGER TIME 510500.SH 中证500ETF南方 :: 持有 5 个交易日，涨幅 0.57%，指数已跌破 20 日线，触发时间止损
+TRIGGER TIME 588000.SH 科创50ETF华夏 :: 持有 10 个交易日，涨幅 -3.53%，指数已跌破 20 日线，触发时间止损
+TRIGGER WEAK 588000.SH 科创50ETF华夏 :: 质量分 45，形态未成立，趋势走弱
+TRIGGER TIME 510300.SH 沪深300ETF华泰柏瑞 :: 持有 10 个交易日，涨幅 -0.98%，指数已跌破 20 日线，触发时间止损
+TRIGGER WEAK 510300.SH 沪深300ETF华泰柏瑞 :: 质量分 39，形态未成立，趋势走弱
+SCAN 可执行=0 大盘=震荡 指数在20日线上方=false
+JSON {"at":"2026-12-22T01:34:38.525Z","triggers":[{"level":"TIME","code":"601668.SH","name":"中国建筑","reason":"持有 10 个交易日，涨幅 -2.74%，指数已跌破 20 日线，触发时间止损"},{"level":"WEAK","code":"601668.SH","name":"中国建筑","reason":"质量分 48，形态未成立，趋势走弱"},{"level":"TIME","code":"510500.SH","name":"中证500ETF南方","reason":"持有 5 个交易日，涨幅 0.57%，指数已跌破 20 日线，触发时间止损"},{"level":"TIME","code":"588000.SH","name":"科创50ETF华夏","reason":"持有 10 个交易日，涨幅 -3.53%，指数已跌破 20 日线，触发时间止损"},{"level":"WEAK","code":"588000.SH","name":"科创50ETF华夏","reason":"质量分 45，形态未成立，趋势走弱"},{"level":"TIME","code":"510300.SH","name":"沪深300ETF华泰柏瑞","reason":"持有 10 个交易日，涨幅 -0.98%，指数已跌破 20 日线，触发时间止损"},{"level":"WEAK","code":"510300.SH","name":"沪深300ETF华泰柏瑞","reason":"质量分 39，形态未成立，趋势走弱"}],"positions":[{"code":"601668.SH","name":"中国建筑","pnlPct":-0.0274,"price":4.67,"shares":700,"setup":"none","score":48,"tags":["均线多头","低 ATR","缩量整理"],"dayPct":0.21},{"code":"510500.SH","name":"中证500ETF南方","pnlPct":0.0057,"price":6.588,"shares":300,"setup":"none","score":56,"tags":["均线多头","低 ATR","贴近年线","缩量整理"],"dayPct":-0.24},{"code":"588000.SH","name":"科创50ETF华夏","pnlPct":-0.0353,"price":1.401,"shares":1200,"setup":"none","score":45,"tags":["贴近年线","缩量整理"],"dayPct":-0.43},{"code":"510300.SH","name":"沪深300ETF华泰柏瑞","pnlPct":-0.0098,"price":4.055,"shares":200,"setup":"none","score":39,"tags":["低 ATR"],"dayPct":-0.2}],"degraded":[],"scan":{"regime":{"mood":"震荡","aboveMa20":false},"actionable":[],"top":[{"code":"601186","name":"中国铁建","score":53,"setup":"none"},{"code":"002045","name":"国光电器","score":49,"setup":"none"},{"code":"601668","name":"中国建筑","score":47,"setup":"none"},{"code":"301287","name":"康力源","score":44,"setup":"none"},{"code":"002642","name":"荣联科技","score":43,"setup":"none"}]}}
