@@ -237,6 +237,12 @@ if (wantScan) {
         composite: x.composite,
         factors: x.factors,
       })),
+      rejected: (scan.rejected ?? []).map((x) => ({
+        code: x.code,
+        name: x.name,
+        setup: x.setup,
+        reason: x.reason,
+      })),
     }
   } catch (error) {
     out.scan = { error: error.message }
@@ -271,6 +277,9 @@ if (out.scan) {
       console.log(
         `LITE ${s.code} ${s.name} 综合=${s.composite} 距20日高=${p(f.distHigh20)} rsi14=${f.rsi14 === null || f.rsi14 === undefined ? '-' : f.rsi14.toFixed(1)} atr=${p(f.atrPct)}`,
       )
+    }
+    for (const s of out.scan.rejected ?? []) {
+      console.log(`SKIP ${s.code} ${s.name} 形态=${s.setup} 原因=${s.reason}`)
     }
   }
 }
