@@ -12,6 +12,7 @@ import * as portfolio from '../lib/portfolio.js'
 import { analyze, marketRegime } from '../lib/quant.js'
 import * as market from '../lib/market.js'
 import { scanWeekly } from '../lib/scan.js'
+import { liteFactors } from '../lib/scoring.js'
 
 const args = process.argv.slice(2)
 const wantScan = args.includes('--scan')
@@ -98,6 +99,7 @@ for (const pos of snap.positions) {
     item.score = sig.score
     item.tags = sig.tags
     item.dayPct = detail.quote.pct
+    item.lite = liteFactors(sig.structure)
 
     if (pos.pnlPct !== null && pos.pnlPct <= STOP_HARD) {
       out.triggers.push({
@@ -210,6 +212,38 @@ for (const pos of snap.positions) {
   out.positions.push(item)
 }
 
+// R-017 持仓复检：组合内 LITE 三因子截面 z 综合分 ≤ −2 且浮亏 ≤ −3% → 主动清仓
+{
+  const withLite = out.positions.filter((p) => p.lite && p.pnlPct !== null)
+  if (withLite.length >= 2) {
+    const zs = (key) => {
+      const vals = withLite.map((p) => p.lite[key]).filter((v) => v !== null && v !== undefined && Number.isFinite(v))
+      if (vals.length < 2) return withLite.map(() => 0)
+      const m = vals.reduce((a, b) => a + b, 0) / vals.length
+      const sd = Math.sqrt(vals.reduce((a, b) => a + (b - m) ** 2, 0) / vals.length) || 1
+      return withLite.map((p) => {
+        const v = p.lite[key]
+        return v === null || v === undefined || !Number.isFinite(v) ? 0 : (v - m) / sd
+      })
+    }
+    const zHigh = zs('distHigh20')
+    const zRsi = zs('rsi14')
+    const zAtr = zs('atrPct')
+    withLite.forEach((p, i) => {
+      const comp = zHigh[i] + zRsi[i] - zAtr[i]
+      p.liteComposite = Math.round(comp * 100) / 100
+      if (comp <= -2 && p.pnlPct <= -0.03) {
+        out.triggers.push({
+          level: 'EXIT',
+          code: p.code,
+          name: p.name,
+          reason: `R-017 持仓复检：综合分 ${p.liteComposite} ≤ −2 且浮亏 ${(p.pnlPct * 100).toFixed(2)}% ≤ −3%，主动清仓`,
+        })
+      }
+    })
+  }
+}
+
 if (wantScan) {
   try {
     const scan = await scanWeekly({ pool: 10 })
@@ -254,7 +288,7 @@ const pct = (v) => (v === null || v === undefined ? '-' : `${(v * 100).toFixed(2
 console.log(`PORTFOLIO 总资产=${snap.totalAsset} 现金=${snap.cash} 市值=${snap.marketValue} 仓位=${((snap.marketValue / snap.totalAsset) * 100).toFixed(1)}%`)
 for (const p of out.positions) {
   console.log(
-    `HOLD ${p.code} ${p.name} 股数=${p.shares} 现价=${p.price ?? '-'} 浮盈亏=${pct(p.pnlPct)} 形态=${p.setup ?? '-'} 质量=${p.score ?? '-'}`,
+    `HOLD ${p.code} ${p.name} 股数=${p.shares} 现价=${p.price ?? '-'} 浮盈亏=${pct(p.pnlPct)} 形态=${p.setup ?? '-'} 质量=${p.score ?? '-'} 复检=${p.liteComposite ?? '-'}`,
   )
 }
 if (out.triggers.length === 0) {
