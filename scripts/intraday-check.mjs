@@ -16,8 +16,8 @@ import { liteFactors } from '../lib/scoring.js'
 
 const args = process.argv.slice(2)
 const wantScan = args.includes('--scan')
-const STOP_HARD = -0.06
-const STOP_WARN = -0.04
+const STOP_HARD = -0.03 // R-018（2026-12-24 起）：当断则断，硬止损从 -6% 收紧到 -3%
+const STOP_WARN = -0.02
 // R-005（2026-12-10 生效）：+6% 减半、+10% 再减半；5 个交易日涨幅 <2% 且大盘偏弱则时间止损
 const TAKE_PROFIT_1 = 0.06
 const TAKE_PROFIT_2 = 0.1
@@ -106,7 +106,7 @@ for (const pos of snap.positions) {
         level: 'STOP',
         code: pos.code,
         name: pos.name,
-        reason: `浮亏 ${(pos.pnlPct * 100).toFixed(2)}%，触发 -6% 硬止损`,
+        reason: `浮亏 ${(pos.pnlPct * 100).toFixed(2)}%，触发 -3% 硬止损`,
       })
     } else if (pos.pnlPct !== null && pos.pnlPct <= STOP_WARN) {
       out.triggers.push({
@@ -197,7 +197,7 @@ for (const pos of snap.positions) {
     out.triggers.push({ level: 'ERR', code: pos.code, name: pos.name, reason: `分析失败：${error.message}` })
     // R-013：K 线不可用时只允许基于实时报价的价格型判定（STOP / WARN / TP）
     if (pos.pnlPct !== null && pos.pnlPct <= STOP_HARD) {
-      out.triggers.push({ level: 'STOP', code: pos.code, name: pos.name, reason: `浮亏 ${(pos.pnlPct * 100).toFixed(2)}%，触发 -6% 硬止损（价格型）` })
+      out.triggers.push({ level: 'STOP', code: pos.code, name: pos.name, reason: `浮亏 ${(pos.pnlPct * 100).toFixed(2)}%，触发 -3% 硬止损（价格型）` })
     } else if (pos.pnlPct !== null && pos.pnlPct <= STOP_WARN) {
       out.triggers.push({ level: 'WARN', code: pos.code, name: pos.name, reason: `浮亏 ${(pos.pnlPct * 100).toFixed(2)}%，接近止损位（价格型）` })
     }
