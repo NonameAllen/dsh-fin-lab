@@ -153,6 +153,34 @@ for (const pos of snap.positions) {
       }
     }
 
+    // R-022 移动止盈 / 保本止损（2026-12-31 起）：涨过就要保护，别等跌回来
+    if (pos.openedAt && pos.price !== null && pos.price !== undefined && pos.avgCost) {
+      const od = new Date(pos.openedAt)
+      const openYmd = `${od.getFullYear()}-${String(od.getMonth() + 1).padStart(2, '0')}-${String(od.getDate()).padStart(2, '0')}`
+      const closes = (detail.klines ?? [])
+        .filter((k) => Number.isFinite(k.close) && typeof k.date === 'string' && k.date >= openYmd)
+        .map((k) => k.close)
+      if (closes.length) {
+        const peak = Math.max(...closes)
+        const peakGain = peak / pos.avgCost - 1
+        if (peakGain >= 0.03 && pos.price <= peak * 0.985) {
+          out.triggers.push({
+            level: 'TRAIL',
+            code: pos.code,
+            name: pos.name,
+            reason: `持仓最高收盘 ${peak}（浮盈 ${(peakGain * 100).toFixed(1)}%），现价 ${pos.price} 回撤 ≥1.5%，触发移动止盈`,
+          })
+        } else if (peakGain >= 0.02 && pos.price <= pos.avgCost) {
+          out.triggers.push({
+            level: 'BREAKEVEN',
+            code: pos.code,
+            name: pos.name,
+            reason: `曾浮盈 ${(peakGain * 100).toFixed(1)}% 后跌回成本 ${pos.avgCost}，触发保本止损`,
+          })
+        }
+      }
+    }
+
     if (detail.quote.pct !== null && detail.quote.pct <= -6) {
       out.triggers.push({
         level: 'DROP',
